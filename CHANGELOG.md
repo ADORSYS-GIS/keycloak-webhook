@@ -2,6 +2,13 @@
 
 ## [next]
 
+### Fixed
+
+- Eliminated all split package warnings for Keycloak Java Platform Module System (JPMS) compliance
+  - Refactored models to provider-specific packages (http.models, amqp.models, syslog.models)
+  - Refactored Handler and Factory classes to provider-specific packages (http, amqp, syslog)
+  - Updated SPI service loader files with new fully-qualified class names
+
 ## [0.8.3] - 2025-03-04
 
 ### Added

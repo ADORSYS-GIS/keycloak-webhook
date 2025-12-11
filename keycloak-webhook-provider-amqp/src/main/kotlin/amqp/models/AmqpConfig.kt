@@ -1,4 +1,4 @@
-package com.vymalo.keycloak.webhook.models
+package com.vymalo.keycloak.webhook.amqp.models
 
 import com.vymalo.keycloak.webhook.helper.*
 
