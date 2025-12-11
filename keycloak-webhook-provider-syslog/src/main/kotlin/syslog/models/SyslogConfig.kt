@@ -1,4 +1,4 @@
-package com.vymalo.keycloak.webhook.models
+package com.vymalo.keycloak.webhook.syslog.models
 
 import com.cloudbees.syslog.Facility
 import com.cloudbees.syslog.MessageFormat

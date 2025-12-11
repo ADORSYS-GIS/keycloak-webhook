@@ -2,7 +2,7 @@ package com.vymalo.keycloak.webhook
 
 import com.vymalo.keycloak.openapi.client.handler.WebhookApi
 import com.vymalo.keycloak.openapi.client.infrastructure.ApiClient
-import com.vymalo.keycloak.webhook.models.HttpConfig
+import com.vymalo.keycloak.webhook.http.models.HttpConfig
 import com.vymalo.keycloak.webhook.utils.toWebhookRequest
 import org.slf4j.LoggerFactory
 
