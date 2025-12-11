@@ -1,9 +1,11 @@
-package com.vymalo.keycloak.webhook
+package com.vymalo.keycloak.webhook.http
 
 import com.vymalo.keycloak.openapi.client.handler.WebhookApi
 import com.vymalo.keycloak.openapi.client.infrastructure.ApiClient
 import com.vymalo.keycloak.webhook.http.models.HttpConfig
 import com.vymalo.keycloak.webhook.utils.toWebhookRequest
+import com.vymalo.keycloak.webhook.WebhookHandler
+import com.vymalo.keycloak.webhook.WebhookPayload
 import org.slf4j.LoggerFactory
 
 class HttpWebhookHandler : WebhookHandler {
