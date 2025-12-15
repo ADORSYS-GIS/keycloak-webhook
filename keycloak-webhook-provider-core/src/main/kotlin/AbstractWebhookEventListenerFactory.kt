@@ -19,16 +19,22 @@ abstract class AbstractWebhookEventListenerFactory(
     ServerInfoAwareProviderFactory,
     EventListenerProvider,
     WebhookHandler by delegate {
-    private var takeList: Set<String>? = null
 
-    override fun getOperationalInfo() = mapOf("version" to "0.10.0-rc.1")
+    private var takeList: Set<String>? = null
+    private var currentSession: KeycloakSession? = null
+
+    override fun getOperationalInfo() =
+        mapOf("version" to "0.10.0-rc.1")
 
     companion object {
         @JvmStatic
-        private val LOG = LoggerFactory.getLogger(AbstractWebhookEventListenerFactory::class.java)
+        private val LOG =
+            LoggerFactory.getLogger(AbstractWebhookEventListenerFactory::class.java)
     }
 
     override fun create(session: KeycloakSession): EventListenerProvider {
+        // Store session so admin events can optionally resolve realmName
+        this.currentSession = session
         ensureParametersInit()
         return this
     }
@@ -47,9 +53,12 @@ abstract class AbstractWebhookEventListenerFactory(
     }
 
     override fun init(config: Config.Scope) {}
-
     override fun postInit(factory: KeycloakSessionFactory) {}
 
+    /**
+     * User events
+     * EventBuilder already populates realmName.
+     */
     override fun onEvent(event: Event) = send(
         event.id,
         event.time,
@@ -65,20 +74,55 @@ abstract class AbstractWebhookEventListenerFactory(
         null
     )
 
-    override fun onEvent(event: AdminEvent, includeRepresentation: Boolean) = send(
-        event.id,
-        event.time,
-        event.realmId,
-        event.getAdminEventRealmName(),
-        event.authDetails?.clientId,
-        event.authDetails?.userId,
-        event.authDetails?.ipAddress,
-        "${event.resourceType}-${event.operationType}",
-        event.error,
-        null,
-        event.resourcePath,
-        event.representation
-    )
+    /**
+     * Admin events
+     * realmName is usually null → optionally resolve it from KeycloakSession.
+     */
+    override fun onEvent(event: AdminEvent, includeRepresentation: Boolean) {
+        val realmName =
+            loadRealmNameFromSession(event.realmId)
+                ?: event.getRealmName()
+
+        send(
+            event.id,
+            event.time,
+            event.realmId,
+            realmName,
+            event.authDetails?.clientId,
+            event.authDetails?.userId,
+            event.authDetails?.ipAddress,
+            "${event.resourceType}-${event.operationType}",
+            event.error,
+            null,
+            event.resourcePath,
+            event.representation
+        )
+    }
+
+    /**
+     * Manually resolves realmName using the KeycloakSession.
+     *
+     * - Returns realm.name when available
+     * - Falls back to realmId when lookup fails
+     * - Returns null when session is unavailable
+     */
+    private fun loadRealmNameFromSession(realmId: String?): String? {
+        if (realmId == null) return null
+
+        val session = currentSession ?: return null
+
+        return try {
+            val realm = session.realms().getRealm(realmId)
+            realm?.name ?: realmId
+        } catch (e: Exception) {
+            LOG.debug(
+                "Failed to resolve realmName for realmId '{}', falling back to realmId",
+                realmId,
+                e
+            )
+            realmId
+        }
+    }
 
     private fun send(
         id: String,
@@ -92,16 +136,20 @@ abstract class AbstractWebhookEventListenerFactory(
         error: String?,
         details: Map<String, Any>?,
         resourcePath: String?,
-        representation: String?,
+        representation: String?
     ) {
         if (takeList != null && type !in takeList!!) {
-            LOG.debug("Event {} not in the taken list. Will be skipped ({}).", type, takeList)
+            LOG.debug(
+                "Event {} not in the taken list. Skipped ({}).",
+                type,
+                takeList
+            )
             return
         }
 
         val request = WebhookPayload(
             id = id,
-            time = if (time == null) null else BigDecimal(time),
+            time = time?.let { BigDecimal(it) },
             clientId = clientId,
             userId = userId,
             realmId = realmId,
@@ -115,7 +163,12 @@ abstract class AbstractWebhookEventListenerFactory(
         )
 
         try {
-            LOG.debug("Sending [{}] webhook for event type {}: {}", delegate.getId(), type, request)
+            LOG.debug(
+                "Sending [{}] webhook for event type {}: {}",
+                delegate.getId(),
+                type,
+                request
+            )
             delegate.sendWebhook(request)
         } catch (e: Throwable) {
             LOG.error("Could not send webhook", e)
